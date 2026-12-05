@@ -22,16 +22,25 @@ const data = (res) => res.data;
  */
 export const authApi = {
   /**
+   * Solicita un nuevo desafío CAPTCHA al backend para el formulario de inicio de sesión.
+   *
+   * @returns {Promise<Object>} Objeto con `{ enabled, captchaToken, captchaImage, expiresIn }`
+   */
+  getCaptcha: async () => data(await apiClient.get('/auth/captcha', { cache: false })),
+
+  /**
    * Inicia sesión en el sistema enviando las credenciales del usuario.
    * 
    * @param {string} idUser - Identificador o legajo del usuario
    * @param {string} password - Contraseña en texto plano
-   * @param {Object} [options] - Opciones de sesión
+   * @param {Object} [options] - Opciones de sesión y verificación CAPTCHA
    * @param {boolean} [options.rememberMe=false] - Si es true, prolonga la persistencia de la sesión
+   * @param {string} [options.captchaToken=''] - Token firmado del desafío CAPTCHA
+   * @param {string} [options.captchaAnswer=''] - Código CAPTCHA ingresado por el usuario
    * @returns {Promise<Object>} Datos del usuario autenticado y su token JWT
    */
-  login: async (idUser, password, { rememberMe = false } = {}) =>
-    data(await apiClient.post('/auth/login', { idUser, password, rememberMe })),
+  login: async (idUser, password, { rememberMe = false, captchaToken = '', captchaAnswer = '' } = {}) =>
+    data(await apiClient.post('/auth/login', { idUser, password, rememberMe, captchaToken, captchaAnswer })),
 
   /**
    * Consulta los datos y perfil del usuario autenticado en la sesión actual.

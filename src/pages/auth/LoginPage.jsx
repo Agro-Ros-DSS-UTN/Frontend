@@ -6,8 +6,8 @@
  * y tratamiento exhaustivo de errores de red, límites de velocidad (rate limiting) y validación de roles.
  */
 
-import { useState, useEffect } from 'react';
-import { Eye, EyeOff, User, Lock } from 'lucide-react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { Eye, EyeOff, User, Lock, ShieldCheck, RefreshCw } from 'lucide-react';
 import { ArLogoHeader, ArLogoRight } from '../../components/common/ArLogo';
 import bgFieldUrl from '../../assets/field_sunset.jpg';
 import { authApi } from '../../api/auth.api';
@@ -43,6 +43,63 @@ export const LoginPage = ({ onLoginSuccess }) => {
   const [error, setError] = useState(''); // Mensaje de error para mostrar al usuario
   const [loading, setLoading] = useState(false); // Estado de carga durante la llamada a la API
 
+  // ── Estados del desafío CAPTCHA ──
+  const [captchaEnabled, setCaptchaEnabled] = useState(true);
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaImage, setCaptchaImage] = useState('');
+  const [captchaAnswer, setCaptchaAnswer] = useState('');
+  const [captchaLoading, setCaptchaLoading] = useState(false);
+  const [captchaLoadError, setCaptchaLoadError] = useState('');
+
+  const captchaReqIdRef = useRef(0);
+  const captchaTimerRef = useRef(null);
+  const captchaInputRef = useRef(null);
+
+  /**
+   * Solicita un desafío CAPTCHA nuevo al servidor y programa su renovación antes de que expire.
+   */
+  const loadCaptcha = useCallback(async () => {
+    if (captchaTimerRef.current) {
+      clearTimeout(captchaTimerRef.current);
+      captchaTimerRef.current = null;
+    }
+
+    const reqId = ++captchaReqIdRef.current;
+    setCaptchaLoading(true);
+    setCaptchaLoadError('');
+    setCaptchaAnswer('');
+
+    try {
+      const res = await authApi.getCaptcha();
+      if (reqId !== captchaReqIdRef.current) return;
+
+      if (res?.enabled === false) {
+        setCaptchaEnabled(false);
+        setCaptchaToken('');
+        setCaptchaImage('');
+        return;
+      }
+
+      setCaptchaEnabled(true);
+      setCaptchaToken(res?.captchaToken || '');
+      setCaptchaImage(res?.captchaImage || '');
+
+      const ttlMs = Number(res?.expiresIn || 0) * 1000;
+      if (ttlMs > 20_000) {
+        captchaTimerRef.current = setTimeout(() => {
+          loadCaptcha();
+        }, ttlMs - 15_000);
+      }
+    } catch {
+      if (reqId !== captchaReqIdRef.current) return;
+      setCaptchaToken('');
+      setCaptchaImage('');
+      setCaptchaLoadError('No se pudo cargar el código de verificación.');
+    } finally {
+      if (reqId === captchaReqIdRef.current) setCaptchaLoading(false);
+    }
+  }, []);
+
   /**
    * Efecto de inicialización:
    * Migra y depura credenciales legadas almacenadas inseguramente en versiones anteriores.
@@ -60,7 +117,13 @@ export const LoginPage = ({ onLoginSuccess }) => {
     } catch {
       try { localStorage.removeItem(LEGACY_SAVED_CREDENTIALS_KEY); } catch { /* sin storage disponible */ }
     }
-  }, []);
+
+    loadCaptcha();
+    return () => {
+      captchaReqIdRef.current += 1;
+      if (captchaTimerRef.current) clearTimeout(captchaTimerRef.current);
+    };
+  }, [loadCaptcha]);
 
   /**
    * Manejador del envío del formulario de inicio de sesión.
@@ -81,13 +144,29 @@ export const LoginPage = ({ onLoginSuccess }) => {
       setError('Por favor ingresá tu contraseña');
       return;
     }
+    if (captchaEnabled) {
+      if (!captchaToken) {
+        setError('Cargá el código de verificación antes de ingresar');
+        loadCaptcha();
+        return;
+      }
+      if (!captchaAnswer.trim()) {
+        setError('Por favor ingresá el código de verificación');
+        captchaInputRef.current?.focus();
+        return;
+      }
+    }
 
     setError('');
     setLoading(true);
 
     try {
-      // Llamada al endpoint de login enviando credenciales y preferencia de recordatorio
-      const data = await authApi.login(userId.trim(), password, { rememberMe: keepSession });
+      // Llamada al endpoint de login enviando credenciales, preferencia de recordatorio y CAPTCHA
+      const data = await authApi.login(userId.trim(), password, {
+        rememberMe: keepSession,
+        captchaToken,
+        captchaAnswer: captchaAnswer.trim(),
+      });
       const authenticatedUser = { ...(data.user || {}), token: data.token };
       const userRole = String(authenticatedUser.role || '').toLowerCase();
 
@@ -113,7 +192,16 @@ export const LoginPage = ({ onLoginSuccess }) => {
       if (onLoginSuccess) onLoginSuccess(authenticatedUser, { persist: keepSession });
     } catch (err) {
       const status = err?.response?.status;
+      const serverCode = err?.response?.data?.code;
       const serverMsg = err?.response?.data?.message;
+
+      // Cada intento consume el desafío actual; se solicita uno nuevo automáticamente.
+      if (captchaEnabled) {
+        loadCaptcha();
+        if (String(serverCode || '').startsWith('CAPTCHA_')) {
+          captchaInputRef.current?.focus();
+        }
+      }
 
       // Tratamiento específico de códigos de estado y errores de red
       if (status === 429) setError(serverMsg || 'Demasiados intentos. Esperá unos minutos y volvé a probar.');
@@ -220,6 +308,65 @@ export const LoginPage = ({ onLoginSuccess }) => {
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
+
+            {/* Verificación de seguridad CAPTCHA */}
+            {captchaEnabled && (
+              <div className="captcha-box">
+                <div className="captcha-preview-row">
+                  <div className="captcha-image-wrap">
+                    {captchaImage ? (
+                      <img
+                        src={captchaImage}
+                        alt="Código de verificación CAPTCHA"
+                        className="captcha-image"
+                        draggable={false}
+                      />
+                    ) : (
+                      <span className="captcha-placeholder">
+                        {captchaLoading ? 'Cargando código...' : 'Sin código'}
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="captcha-refresh-btn"
+                    onClick={loadCaptcha}
+                    disabled={captchaLoading || loading}
+                    title="Generar otro código de verificación"
+                    aria-label="Generar otro código de verificación"
+                  >
+                    <RefreshCw size={17} className={captchaLoading ? 'captcha-spin' : ''} />
+                  </button>
+                </div>
+
+                {captchaLoadError && (
+                  <p className="captcha-error-inline">{captchaLoadError}</p>
+                )}
+
+                <div className="input-fieldset captcha-input-fieldset">
+                  <label htmlFor="login-captcha" className="input-label">Código de verificación</label>
+                  <div className="input-icon-left">
+                    <ShieldCheck size={18} />
+                  </div>
+                  <input
+                    ref={captchaInputRef}
+                    id="login-captcha"
+                    name="captchaAnswer"
+                    type="text"
+                    className="input-field captcha-input"
+                    placeholder="Ingresá los caracteres"
+                    value={captchaAnswer}
+                    onChange={(e) => setCaptchaAnswer(e.target.value.toUpperCase())}
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    maxLength={8}
+                    required
+                  />
+                </div>
+              </div>
+            )}
 
             {/* Opción de persistencia: Mantener sesión iniciada */}
             <div className="login-remember-row">
