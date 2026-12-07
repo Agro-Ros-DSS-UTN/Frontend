@@ -8,6 +8,12 @@ export default defineConfig({
     port: 5173,
     host: true,
   },
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    setupFiles: './src/test/setup.js',
+    exclude: ['node_modules', 'dist', 'e2e/**'],
+  },
   build: {
     chunkSizeWarningLimit: 600,
     rollupOptions: {

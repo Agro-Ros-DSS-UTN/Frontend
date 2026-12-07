@@ -28,3 +28,7 @@ dist-ssr
 
 # Configuración local de Claude Code
 .claude
+
+# Reportes y resultados de Playwright
+playwright-report/
+test-results/
