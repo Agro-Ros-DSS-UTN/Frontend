@@ -38,23 +38,31 @@ import './Sidebar.css';
 
 /**
  * Lista de elementos de navegación del panel de administración.
- * Define la ruta destino, icono gráfico, etiqueta y si debe insertarse una línea divisoria posterior.
+ * Define la ruta destino, icono gráfico, etiqueta y el grupo de negocio al que pertenece.
+ * Los ítems se ordenan siguiendo el flujo del negocio: clientes → gestión comercial →
+ * planificación → operaciones → catálogo y administración.
  */
 const adminNavItems = [
-  { path: '/admin/home',        icon: Home,            label: 'Inicio', dividerAfter: true },
-  { path: '/admin/dashboard',     icon: LayoutDashboard, label: 'Dashboard' },
-  { path: '/admin/users',      icon: UserCog,         label: 'Usuarios' },
-  { path: '/admin/contacts',     icon: Users,           label: 'Contactos' },
-  { path: '/admin/companies',      icon: Building2,       label: 'Empresas' },
-  { path: '/admin/deals',      icon: Handshake,       label: 'Oportunidades' },
-  { path: '/admin/tasks',           icon: CheckSquare,     label: 'Tareas' },
-  { path: '/admin/service-orders', icon: FileCheck2,       label: 'Orden/Evaluación de Servicio' },
-  { path: '/admin/employees',     icon: HardHat,         label: 'Empleados' },
-  { path: '/admin/products',     icon: Package,         label: 'Productos' },
-  { path: '/admin/objectives',     icon: Target,          label: 'Objetivos' },
-  { path: '/admin/roadmaps',         icon: MapPin,          label: 'Hojas de Ruta' },
-  { path: '/admin/campaigns',      icon: Megaphone,       label: 'Promociones' },
-  { path: '/admin/activities',   icon: ClipboardList,   label: 'Actividades' },
+  // Inicio
+  { path: '/admin/home',           icon: Home,            label: 'Inicio' },
+  { path: '/admin/dashboard',      icon: LayoutDashboard, label: 'Dashboard' },
+  // Clientes
+  { path: '/admin/companies',      icon: Building2,       label: 'Empresas',      group: 'Clientes' },
+  { path: '/admin/contacts',       icon: Users,           label: 'Contactos',     group: 'Clientes' },
+  // Gestión comercial
+  { path: '/admin/deals',          icon: Handshake,       label: 'Oportunidades', group: 'Gestión comercial' },
+  { path: '/admin/activities',     icon: ClipboardList,   label: 'Actividades',   group: 'Gestión comercial' },
+  { path: '/admin/tasks',          icon: CheckSquare,     label: 'Tareas',        group: 'Gestión comercial' },
+  { path: '/admin/roadmaps',       icon: MapPin,          label: 'Hojas de Ruta', group: 'Gestión comercial' },
+  // Planificación comercial
+  { path: '/admin/objectives',     icon: Target,          label: 'Objetivos',     group: 'Planificación comercial' },
+  { path: '/admin/campaigns',      icon: Megaphone,       label: 'Promociones',   group: 'Planificación comercial' },
+  // Operaciones
+  { path: '/admin/service-orders', icon: FileCheck2,      label: 'Orden/Evaluación de Servicio', group: 'Operaciones' },
+  { path: '/admin/employees',      icon: HardHat,         label: 'Empleados',     group: 'Operaciones' },
+  // Catálogo y administración
+  { path: '/admin/products',       icon: Package,         label: 'Productos',     group: 'Catálogo y administración' },
+  { path: '/admin/users',          icon: UserCog,         label: 'Usuarios',      group: 'Catálogo y administración' },
 ];
 
 /**
@@ -158,11 +166,14 @@ export const Sidebar = () => {
               </li>
             );
           }).reduce((acc, li, i) => {
-            // Inserta elementos y añade separadores visuales si está configurado en dividerAfter
-            acc.push(li);
-            if (adminNavItems[i].dividerAfter) {
-              acc.push(<li key={`divider-${i}`} className="sidebar__divider" aria-hidden="true" />);
+            // Al comenzar un grupo nuevo se inserta su título (o un separador en modo compacto)
+            const group = adminNavItems[i].group;
+            if (group && group !== adminNavItems[i - 1]?.group) {
+              acc.push(compact
+                ? <li key={`divider-${i}`} className="sidebar__divider" aria-hidden="true" />
+                : <li key={`group-${i}`} className="sidebar__group-title" role="presentation">{group}</li>);
             }
+            acc.push(li);
             return acc;
           }, [])}
         </ul>

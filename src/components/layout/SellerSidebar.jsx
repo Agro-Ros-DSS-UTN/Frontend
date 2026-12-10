@@ -28,16 +28,21 @@ import './Sidebar.css';
 
 /**
  * Configuración de las opciones de navegación del vendedor.
- * Define la ruta, el icono de Lucide correspondiente, el texto visible y separadores visuales.
+ * Define la ruta, el icono de Lucide correspondiente, el texto visible y el grupo de negocio.
+ * Mismo criterio de agrupación que el menú del administrador, con las secciones del vendedor.
  */
 const sellerNavItems = [
-  { path: '/seller/dashboard',    icon: Home,            label: 'Inicio', dividerAfter: true },
-  { path: '/seller/roadmap', icon: MapPin,          label: 'Hoja de Ruta' },
-  { path: '/seller/contacts',    icon: Users,           label: 'Contactos' },
-  { path: '/seller/companies',     icon: Building2,       label: 'Empresas' },
-  { path: '/seller/tasks',       icon: CheckSquare,     label: 'Tareas' },
-  { path: '/seller/activities',  icon: ClipboardList,   label: 'Actividades' },
-  { path: '/seller/promotions',  icon: Sparkles,        label: 'Promociones' },
+  // Inicio
+  { path: '/seller/dashboard',  icon: Home,          label: 'Inicio' },
+  // Clientes
+  { path: '/seller/companies',  icon: Building2,     label: 'Empresas',     group: 'Clientes' },
+  { path: '/seller/contacts',   icon: Users,         label: 'Contactos',    group: 'Clientes' },
+  // Gestión comercial
+  { path: '/seller/activities', icon: ClipboardList, label: 'Actividades',  group: 'Gestión comercial' },
+  { path: '/seller/tasks',      icon: CheckSquare,   label: 'Tareas',       group: 'Gestión comercial' },
+  { path: '/seller/roadmap',    icon: MapPin,        label: 'Hoja de Ruta', group: 'Gestión comercial' },
+  // Planificación comercial
+  { path: '/seller/promotions', icon: Sparkles,      label: 'Promociones',  group: 'Planificación comercial' },
 ];
 
 /**
@@ -127,11 +132,14 @@ export const SellerSidebar = () => {
               </li>
             );
           }).reduce((acc, li, i) => {
-            // Inserta elementos y añade separadores visuales si está configurado en dividerAfter
-            acc.push(li);
-            if (sellerNavItems[i].dividerAfter) {
-              acc.push(<li key={`divider-${i}`} className="sidebar__divider" aria-hidden="true" />);
+            // Al comenzar un grupo nuevo se inserta su título (o un separador en modo compacto)
+            const group = sellerNavItems[i].group;
+            if (group && group !== sellerNavItems[i - 1]?.group) {
+              acc.push(compact
+                ? <li key={`divider-${i}`} className="sidebar__divider" aria-hidden="true" />
+                : <li key={`group-${i}`} className="sidebar__group-title" role="presentation">{group}</li>);
             }
+            acc.push(li);
             return acc;
           }, [])}
         </ul>

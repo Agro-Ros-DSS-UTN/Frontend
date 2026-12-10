@@ -452,3 +452,22 @@
   0%, 100% { opacity: 0.8; transform: scale(1); }
   50% { opacity: 1; transform: scale(1.2); }
 }
+
+/* ── Títulos de grupo del menú (agrupación por proceso de negocio) ── */
+.sidebar__group-title {
+  list-style: none;
+  margin: 14px 10px 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--sidebar-text, #9ca3af);
+  opacity: 0.7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar__group-title:first-child {
+  margin-top: 4px;
+}
