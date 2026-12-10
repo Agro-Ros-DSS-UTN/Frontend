@@ -231,6 +231,7 @@ export const ActivitiesBoard = ({ variant = 'admin' }) => {
           description: a.description || '',
           occurredAt: a.occurredAt || null,
           authorName: a.author?.fullName || a.authorName || '—',
+          authorId: a.author?.idUser ?? a.idUser ?? null,
           company: a.company || '',
           companyId: a.companyId || null,
           opportunity: a.opportunity || null,
@@ -722,6 +723,8 @@ export const ActivitiesBoard = ({ variant = 'admin' }) => {
                   filteredActivities.map((act) => {
                     const hasAttachments = act.attachments.length > 0;
                     const expanded = expandedId === act.formId;
+                    // P-3: el vendedor ve todas las actividades, pero solo edita/elimina las suyas
+                    const canModify = variant === 'admin' || (act.authorId != null && act.authorId === myUserId);
                     return [
                       /* Fila principal con los datos resumidos de la actividad */
                       <tr key={act.formId}>
@@ -769,24 +772,28 @@ export const ActivitiesBoard = ({ variant = 'admin' }) => {
                         </td>
                         <td>
                           {/* Acciones de edición y eliminación */}
-                          <div className="tasks-board__row-actions">
-                            <button
-                              type="button"
-                              onClick={() => openEditDrawer(act)}
-                              title="Editar actividad"
-                              className="tasks-board__icon-btn"
-                            >
-                              <Pencil size={15} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteActivity(act)}
-                              title="Eliminar actividad"
-                              className="tasks-board__delete-btn"
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          </div>
+                          {canModify ? (
+                            <div className="tasks-board__row-actions">
+                              <button
+                                type="button"
+                                onClick={() => openEditDrawer(act)}
+                                title="Editar actividad"
+                                className="tasks-board__icon-btn"
+                              >
+                                <Pencil size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteActivity(act)}
+                                title="Eliminar actividad"
+                                className="tasks-board__delete-btn"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="tasks-board__empresa-name" title="Solo el autor o un administrador puede modificarla">—</span>
+                          )}
                         </td>
                       </tr>,
                       /* Fila expandida con el reproductor de audios y miniaturas de fotos */
